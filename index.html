@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>逐帧 Frame Desk · 离线审片台</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="js/state.js"></script>
+  <script defer src="js/zip.js"></script>
+  <script defer src="js/video-engine.js"></script>
+  <script defer src="js/canvas-annot.js"></script>
+  <script defer src="js/audio-waveform.js"></script>
+  <script defer src="js/exporters.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+<header class="row">
+  <h1 class="row"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5v14m4-16v18M10 4h11v16H10z M14 9l4 3-4 3Z"/></svg>逐帧 <span>FRAME DESK</span></h1>
+  <span id="filename">未载入视频</span><span id="metadata" class="mono-num"></span>
+  <button id="cfr-badge" data-testid="cfr-badge" title="帧率检测与代理转码" aria-label="帧率检测与代理转码">CFR 假定</button>
+  <label for="render-revision-input">rev</label><input id="render-revision-input" data-testid="render-revision-input" maxlength="32" value="r01">
+  <div class="segment row"><button id="mode-toggle-standard" data-testid="mode-toggle-standard" >标准 16:9</button><button id="mode-toggle-vibe" data-testid="mode-toggle-vibe" >Vibe 知识大赏</button></div>
+  <label class="sr" for="video-file-input">视频文件</label><input type="file" id="video-file-input" data-testid="video-file-input" accept="video/*" hidden>
+  <label class="sr" for="json-file-input">时间轴或会话</label><input type="file" id="json-file-input" data-testid="json-file-input" accept=".json,application/json" hidden>
+  <button id="choose" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19V5h8l2 3h10v11z M2 11h20"/></svg>导入视频</button><button id="json" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H6v7l-3 2 3 2v7h2M16 3h2v7l3 2-3 2v7h-2M11 12h2"/></svg>导入 JSON</button><button id="session" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14l4 4v12H3zM7 4v6h9V4M7 20v-6h10v6"/></svg>会话</button>
+  <button id="btn-copy-standard-md" data-testid="btn-copy-standard-md" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8z M4 16V3h12"/></svg>复制标准 MD</button><button id="btn-copy-vibe-md" data-testid="btn-copy-vibe-md" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8z M4 16V3h12"/></svg>复制 Vibe MD</button>
+  <button id="btn-export-zip" data-testid="btn-export-zip"  class="primary"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>导出 ZIP</button>
+</header>
+<main>
+  <section class="editor" aria-label="视频审片区">
+    <div class="row tools" id="tools">
+      <div class="row group">
+        <button id="tool-pointer" data-testid="tool-pointer" title="指针 · V" aria-label="指针 · V"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3l16 9-7 1 4 7-3 1-4-7-5 5z"/></svg><kbd>V</kbd></button>
+        <button id="tool-pin" data-testid="tool-pin" title="打点 · P" aria-label="打点 · P"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13ZM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg><kbd>P</kbd></button>
+        <button id="tool-rect" data-testid="tool-rect" title="框选 · R" aria-label="框选 · R"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3z"/></svg><kbd>R</kbd></button>
+        <button id="tool-arrow" data-testid="tool-arrow" title="箭头 · A" aria-label="箭头 · A"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 20 4M8 4h12v12"/></svg><kbd>A</kbd></button>
+        <button id="tool-brush" data-testid="tool-brush" title="画笔 · B" aria-label="画笔 · B"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 19 3q4-1 2 3L11 17M11 17q-1 5-9 4c4-2 0-9 7-7Z"/></svg><kbd>B</kbd></button>
+      </div>
+      <div class="row group colors">
+        <button data-color="#E04F33" style="--ink:#E04F33" aria-label="朱红"></button><button data-color="#3B82F6" style="--ink:#3B82F6" aria-label="钴蓝"></button><button data-color="#E5A033" style="--ink:#E5A033" aria-label="琥珀"></button><button data-color="#F2EFE9" style="--ink:#F2EFE9" aria-label="档案白"></button>
+      </div>
+      <button id="btn-annot-undo" data-testid="btn-annot-undo" title="撤销 · Ctrl+Z" aria-label="撤销 · Ctrl+Z"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11a5 5 0 1 1 0 10H8M9 5l-5 5 5 5"/></svg></button><button id="btn-annot-clear" data-testid="btn-annot-clear" title="清空本帧标注" aria-label="清空本帧标注"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button>
+      <div class="row push aids">
+        <button id="toggle-vibe-mobile" data-testid="toggle-vibe-mobile" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20H6zM11 19h2"/></svg>360×203 手机实读</button><button id="toggle-subtitle-mask" data-testid="toggle-subtitle-mask" title="遮字幕条 · S" aria-label="遮字幕条 · S"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h20v14H2z M5 15h5m3 0h6"/></svg>遮字幕条</button>
+        <label class="sr" for="mask-height">遮罩高度</label><select id="mask-height" title="遮罩高度"><option>18%</option><option>22%</option><option>26%</option></select>
+        <button id="toggle-safe-margin" data-testid="toggle-safe-margin" title="安全边距 8% · G" aria-label="安全边距 8% · G"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M8 12h8m-4-4v8"/></svg>安全边距 8%</button><button id="btn-cut-3up" data-testid="btn-cut-3up" title="切点三联 · U" aria-label="切点三联 · U"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h20v14H2zM8 5v14m8-14v14"/></svg>Cut 3-Up</button>
+      </div>
+    </div>
+    <div id="well">
+      <div id="video-stage-frame" data-testid="video-stage-frame" class="stage-frame">
+        <video id="main-video" data-testid="main-video" playsinline preload="auto"></video>
+        <div id="subtitle-mask-overlay" data-testid="subtitle-mask-overlay" hidden></div>
+        <div id="safe-margin-overlay" data-testid="safe-margin-overlay" hidden><i></i></div>
+        <canvas id="annot-canvas" data-testid="annot-canvas" aria-label="画面标注层"></canvas>
+      </div>
+      <div id="empty">
+        <div class="drop">
+          <svg class="motif" aria-hidden="true" viewBox="0 0 96 72" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 23V11h12m48 0h12v12m0 26v12H72m-48 0H12V49"/>
+            <rect x="23" y="18" width="50" height="36" rx="5"/>
+            <path d="M31 18v36m34-36v36M23 27h8m-8 9h8m-8 9h8m34-18h8m-8 9h8m-8 9h8"/>
+            <path d="M44 29v14l11-7Z" fill="currentColor"/>
+          </svg>
+          <h2 id="drop-title">拖入视频，开始审片</h2>
+          <p id="drop-text">MP4 · WebM · MOV</p>
+          <button id="pick"  class="primary"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3M7 8l5-5 5 5M4 14v6h16v-6"/></svg>选择本地视频</button>
+          <button id="help" >加载示例说明</button>
+          <code id="error-command" hidden></code>
+        </div>
+        <div class="privacy row"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3"/></svg>仅在本机处理，视频不会上传</div>
+      </div>
+      <div id="mobile-label" hidden>手机 1:1 实读 · 360 × 203 CSS px（坐标自动映射原生分辨率）</div>
+      <div id="shot" hidden></div>
+    </div>
+    <div id="transport" class="row">
+      <button id="btn-play-pause" data-testid="btn-play-pause" title="播放 / 暂停 · Space" aria-label="播放 / 暂停 · Space"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16l14-8Z"/></svg></button>
+      <button id="back" title="后退 10 帧" aria-label="后退 10 帧">−10f</button><button id="btn-prev-frame" data-testid="btn-prev-frame" title="上一帧 · ←" aria-label="上一帧 · ←"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5v14M18 5 8 12l10 7z"/></svg></button><button id="btn-next-frame" data-testid="btn-next-frame" title="下一帧 · →" aria-label="下一帧 · →"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5v14M6 5l10 7-10 7z"/></svg></button><button id="forward" title="前进 10 帧" aria-label="前进 10 帧">+10f</button>
+      <div class="row clock"><button id="timecode-readout" data-testid="timecode-readout" title="按时间码跳转" aria-label="按时间码跳转">00:00:00:00</button><button id="frame-readout" data-testid="frame-readout" title="按帧号跳转" aria-label="按帧号跳转">F0000 / F0000</button></div>
+      <label class="sr" for="fps-select">项目帧率</label><select id="fps-select" data-testid="fps-select" title="项目帧率"><option value="30/1">30 fps</option><option value="25/1">25 fps</option><option value="24/1">24 fps</option><option value="60/1">60 fps</option><option value="30000/1001">29.97 fps</option><option value="24000/1001">23.976 fps</option></select>
+      <label class="sr" for="speed-select">播放速度</label><select id="speed-select" data-testid="speed-select" title="播放速度"><option value="0.5">0.5×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+      <button id="btn-mute" data-testid="btn-mute" title="静音 · M" aria-label="静音 · M"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q6 7 0 14"/></svg></button>
+      <div class="row loop"><button id="in" title="循环入点" aria-label="循环入点">A [</button><button id="out" title="循环出点" aria-label="循环出点">B ]</button><button id="unloop" title="清除循环" aria-label="清除循环"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <button id="full" title="全屏审片" aria-label="全屏审片"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+    </div>
+    <section id="dock" aria-label="时间轴及波形">
+      <div id="timeline-scrubber" data-testid="timeline-scrubber" tabindex="0" role="slider" aria-label="视频时间轴" aria-valuemin="0">
+        <canvas id="ruler"></canvas><div id="film"></div><i id="head"></i>
+      </div>
+      <div class="row" id="audio-tools">
+        <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11v2m4-6v10m4-14v18m4-13v8m4-11v14m4-9v4"/></svg><strong>音频波形</strong><label class="sr" for="waveform-zoom-select">波形缩放</label><select id="waveform-zoom-select" data-testid="waveform-zoom-select" title="波形缩放"><option value="1">1×</option><option value="4">4×</option><option value="12">12×</option><option value="30">30×</option></select>
+        <button id="peak-prev" title="上一音峰" aria-label="上一音峰"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button id="peak-next" title="下一音峰" aria-label="下一音峰"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button id="btn-pin-audio-peak" data-testid="btn-pin-audio-peak" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13ZM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg>设为音效主峰</button><button id="unpin" title="取消主峰" aria-label="取消主峰"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <span class="mono-num" id="audio-sync-readout" data-testid="audio-sync-readout"></span><strong id="audio-sync-badge" data-testid="audio-sync-badge"></strong>
+        <button id="btn-add-r02-sync" data-testid="btn-add-r02-sync"  hidden>记入 R02 音画不同步</button>
+      </div>
+      <div class="wave"><canvas id="waveform-canvas" data-testid="waveform-canvas" aria-label="音频波形与瞬态音峰"></canvas>
+        <div id="audio-message"><span id="audio-text">导入视频后显示音频波形</span><button id="decode"  hidden>手动解码音轨</button></div>
+      </div>
+    </section>
+  </section>
+  <aside aria-label="修改清单">
+    <div class="summary">
+      <div class="row"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l2 2 3-4m3 2h10M3 13l2 2 3-4m3 2h10M3 20h5m3 0h10"/></svg><h2>修改清单</h2><span id="count" class="mono-num">0</span>
+        <label class="sr" for="sort">问题排序</label><select id="sort" title="问题排序"><option value="time">按时间</option><option value="level">按严重度</option><option value="status">按状态</option></select></div>
+      <div class="row progress"><span id="progress" class="mono-num"></span><progress id="bar" aria-label="修改进度" value="0" max="1"></progress></div>
+      <div class="segment row"><button id="issue-filter-all" data-testid="issue-filter-all" >全部</button><button id="issue-filter-open" data-testid="issue-filter-open" >待修改</button><button id="issue-filter-done" data-testid="issue-filter-done" >已完成</button></div>
+    </div>
+    <details id="vibe" hidden><summary>Vibe 5+8 快速自检 <span id="review-count" class="mono-num"></span></summary><div id="reviews"></div></details>
+    <ol id="issue-list" data-testid="issue-list"></ol>
+    <div id="no-issues"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l2 2 3-4m3 2h10M3 13l2 2 3-4m3 2h10M3 20h5m3 0h10"/></svg><strong>暂无修改记录</strong><p>定位到问题帧后，按 <kbd>N</kbd> 添加记录</p></div>
+    <div id="drawer">
+      <button id="btn-new-issue" data-testid="btn-new-issue"  class="primary"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg>记录当前帧修改 <kbd>N</kbd></button>
+      <form id="issue-form" data-testid="issue-form" hidden>
+        <div class="row"><strong id="form-title"></strong><button type="button" id="bind" title="重新绑定到当前帧"></button></div>
+        <fieldset><legend class="sr">严重度</legend><label for="major"><input id="major" name="severity" type="radio" value="major">Major 阻断</label><label for="minor"><input id="minor" name="severity" type="radio" value="minor">Minor 一般</label><label for="note"><input id="note" name="severity" type="radio" value="note">Note 建议</label></fieldset>
+        <label for="category">分类</label><select id="category"><option>画面理解</option><option>切点连续性</option><option>360×203 手机可读</option><option>声画同步 (R02)</option><option>事实与比例</option><option>字幕节奏</option><option>明暗质感</option><option>动效节奏</option></select>
+        <label for="issue-problem-input">问题描述 / 误读现象 *</label><textarea id="issue-problem-input" data-testid="issue-problem-input" rows="2" required></textarea>
+        <label for="issue-change-input">期望改法 / 最小修改</label><textarea id="issue-change-input" data-testid="issue-change-input" rows="2"></textarea>
+        <label for="issue-acceptance-input">复验标准</label><textarea id="issue-acceptance-input" data-testid="issue-acceptance-input" rows="2"></textarea>
+        <label for="attach"><input type="checkbox" id="attach"> 附带三联对比图</label>
+        <div class="row"><button type="button" id="cancel">取消</button><button class="primary push" id="btn-save-issue" data-testid="btn-save-issue">保存修改 · Ctrl+Enter</button></div>
+      </form>
+    </div>
+  </aside>
+</main>
+<footer class="row">
+  <button id="shortcuts" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h20v14H2zM5 9h1m3 0h1m3 0h1m3 0h1M5 12h1m3 0h1m3 0h1m3 0h1M8 16h8"/></svg>快捷键 ?</button><span><kbd>Space</kbd> 播放　<kbd>← →</kbd> ±1 帧　<kbd>Shift</kbd> ±10 帧　<kbd>N</kbd> 记问题　<kbd>U</kbd> 切点三联　<kbd>M</kbd> 静音</span>
+  <span id="warning" hidden>仅存内存，请导出会话 JSON</span>
+  <span id="status" role="status" aria-live="polite">离线就绪</span>
+</footer>
+<video id="helper" muted playsinline preload="auto" aria-hidden="true"></video>
+<dialog id="cut-3up-dialog" data-testid="cut-3up-dialog" closedby="any" aria-labelledby="cut-3up-dialog-title"><div class="row dialog-heading"><h2 id="cut-3up-dialog-title">Cut 3-Up · 切点三联</h2><button class="close" aria-label="关闭"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="row">
+  <button id="cut-back" >上一切点</button><button id="cut-prev" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>上一帧</button><button id="cut-next" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>下一帧</button><button id="cut-forward" >下一切点</button>
+  <div class="row push"><button id="cut-size" >360px 手机宽度三联</button><button id="cut-edge" >四边放大高亮</button></div></div>
+  <div id="tiles"><figure><figcaption class="mono-num"></figcaption><canvas id="cut-3up-tile-prev" data-testid="cut-3up-tile-prev"></canvas><canvas class="edges" hidden></canvas></figure><figure><figcaption class="mono-num"></figcaption><canvas id="cut-3up-tile-curr" data-testid="cut-3up-tile-curr"></canvas><canvas class="edges" hidden></canvas></figure><figure><figcaption class="mono-num"></figcaption><canvas id="cut-3up-tile-next" data-testid="cut-3up-tile-next"></canvas><canvas class="edges" hidden></canvas></figure></div>
+  <div class="row"><span id="cut-info"></span><button id="cut-3up-add-issue" data-testid="cut-3up-add-issue"  class="primary push"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg>在此切点记一条问题</button></div></dialog>
+<dialog id="session-dialog" closedby="any" aria-labelledby="session-dialog-title"><div class="row dialog-heading"><h2 id="session-dialog-title">会话与导出</h2><button class="close" aria-label="关闭"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p>会话只包含镜头、修改记录、标注和审核数据。恢复时请先打开同一视频。</p>
+  <div class="row"><button id="save-session" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>导出会话 JSON</button><button id="load-session" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19V5h8l2 3h10v11z M2 11h20"/></svg>导入会话 JSON</button></div>
+  <label for="native"><input type="checkbox" id="native"> 原始分辨率截图（默认最大宽度 1280px）</label>
+  <div class="row"><label for="preview-mode">导出预览</label><select id="preview-mode"><option value="standard">标准 MD</option><option value="vibe">Vibe MD</option></select></div>
+  <pre id="preview" tabindex="0"></pre></dialog>
+<dialog id="proxy" closedby="any" aria-labelledby="proxy-title"><div class="row dialog-heading"><h2 id="proxy-title">帧率检测与 CFR 代理</h2><button class="close" aria-label="关闭"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p id="detector"></p><p>确认项目帧率与素材一致。变帧率或编码不兼容时，可在应用目录运行以下命令，将文件名换成原片完整路径。</p><pre id="command"></pre><button id="copy-command" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8z M4 16V3h12"/></svg>复制转码命令</button></dialog>
+<dialog id="jump" closedby="any" aria-labelledby="jump-title"><div class="row dialog-heading"><h2 id="jump-title">跳转到帧</h2><button class="close" aria-label="关闭"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><form id="jump-form"><label for="target">输入帧号或时间码 HH:MM:SS:FF</label><input id="target" required autocomplete="off"><button class="primary">跳转</button></form></dialog>
+<dialog id="guide" closedby="any" aria-labelledby="guide-title"><div class="row dialog-heading"><h2 id="guide-title">示例 · 如何核查一个切点</h2><button class="close" aria-label="关闭"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p>选择本地视频，将帧率设为 30 fps。点击时间码，输入 150，按 U 对比第 149、150、151 帧。</p><p>按 R 框选问题区域，再按 N 填写改法。需要核对声音时，点波形上的蓝针，逐帧查看偏差。</p><p>也可将下列示例保存为 shots.json，配合 10 秒视频导入。</p><pre>[{"s":0,"e":5,"copy":"引入","cuts":[2,4]},
+ {"s":5,"e":10,"focus":"核对切入动作"}]</pre><button id="guide-open" ><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19V5h8l2 3h10v11z M2 11h20"/></svg>选择本地视频</button></dialog>
+<dialog id="keys" closedby="any" aria-labelledby="keys-title"><div class="row dialog-heading"><h2 id="keys-title">键盘快捷键</h2><button class="close" aria-label="关闭"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><dl><dt>Space</dt><dd>播放 / 暂停</dd><dt>← → · Shift</dt><dd>前后 1 帧 · 加 Shift 为 10 帧</dd><dt>J / K / L</dt><dd>退 5 帧 / 暂停 / 播放并循环加速</dd><dt>1 / 2 / 3 / 4</dt><dd>0.5× / 1× / 1.5× / 2×</dd><dt>M</dt><dd>静音 / 恢复声音</dd><dt>[ / ] / \</dt><dd>设置循环入点 / 出点 / 清除</dd><dt>V / P / R / A / B</dt><dd>指针 / 打点 / 框选 / 箭头 / 画笔</dd><dt>Ctrl 或 Cmd + Z</dt><dd>撤销上一笔</dd><dt>Delete / Backspace</dt><dd>删除选中图形</dd><dt>G / S</dt><dd>安全边距 / 遮字幕条</dd><dt>N / U</dt><dd>记录修改 / 切点三联</dd><dt>Ctrl + Enter</dt><dd>保存修改</dd><dt>Esc / ?</dt><dd>取消或关闭 / 快捷键</dd></dl></dialog>
+<dialog id="confirm-delete" closedby="any" aria-labelledby="confirm-delete-title"><div class="row dialog-heading"><h2 id="confirm-delete-title">删除这条修改记录？</h2><button class="close" aria-label="关闭"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p id="delete-text"></p><div class="row"><button class="close">取消</button><button id="delete-issue"  class="push danger"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>确认删除</button></div></dialog>
+<template id="icons"><svg data-icon="play" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16l14-8Z"/></svg><svg data-icon="pause" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v16m8-16v16"/></svg><svg data-icon="sound" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q6 7 0 14"/></svg><svg data-icon="mute" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></svg><svg data-icon="check" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg><svg data-icon="cut" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h20v14H2zM8 5v14m8-14v14"/></svg><svg data-icon="edit" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></svg><svg data-icon="trash" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></template>
+</body>
+</html>

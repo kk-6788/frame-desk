@@ -1,0 +1,16 @@
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Local media & exported review packages (keep repo source-only)
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.wav
+*.mp3
+*.zip
+*.log
